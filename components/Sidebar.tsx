@@ -18,6 +18,7 @@ import {
   Lock,
   LogOut,
   Package,
+  Star,
 } from 'lucide-react';
 import type { SessionPayload } from '@/lib/auth';
 
@@ -31,6 +32,12 @@ const adminNavigationItems = [
     href: '/dashboard',
     icon: BarChart3,
     badge: 'KPI',
+  },
+  {
+    name: 'Survei & Kepuasan',
+    href: '/survei',
+    icon: Star,
+    badge: 'CSAT',
   },
   {
     name: 'Master Produk & Varian',
@@ -94,6 +101,12 @@ const staffNavigationItems = [
     href: '/dashboard',
     icon: BarChart3,
     badge: 'KPI',
+  },
+  {
+    name: 'Survei & Kepuasan',
+    href: '/survei',
+    icon: Star,
+    badge: 'CSAT',
   },
 ];
 
@@ -347,13 +360,13 @@ export default function Sidebar({ user }: SidebarProps) {
                   <span className="text-[10px] font-mono">(/komplain)</span>
                 </Link>
                 <Link
-                  href="/survei"
+                  href="/form-survei"
                   target="_blank"
                   onClick={() => setHelpOpen(false)}
                   className="text-xs font-bold text-amber-700 hover:underline flex items-center gap-1 bg-amber-50 px-2 py-1 rounded border border-amber-200"
                 >
                   <span>Survei CSAT</span>
-                  <span className="text-[10px] font-mono">(/survei)</span>
+                  <span className="text-[10px] font-mono">(/form-survei)</span>
                 </Link>
               </div>
               <button

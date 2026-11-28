@@ -264,6 +264,7 @@ export async function POST(request: Request) {
 
       try {
         revalidatePath('/dashboard');
+        revalidatePath('/survei');
       } catch {
         // fallback
       }

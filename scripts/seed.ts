@@ -617,6 +617,13 @@ async function seed() {
       content:
         'Kabar gembira kak {nama}! Pesanan merchandise kustom {order_id} telah selesai diproduksi dan lolos uji kontrol kualitas fisik (100% aman). Paket saat ini sedang dipacking aman dengan bubble wrap tebal dan siap diserahkan ke kurir sore ini 📦✨',
     },
+    {
+      title: 'Tindak Lanjut Komplain Pelanggan',
+      triggerKey: 'TINDAK_LANJUT_KOMPLAIN',
+      category: 'komplain',
+      content:
+        'Halo kak {nama}, ini update terbaru dari tim Lunarchivve Merch & Studio untuk tiket keluhan {ticket_code} (pesanan {order_id}). Status tiket Anda saat ini: {status_label}. {catatan_status} PIC penanggung jawab: {pic}. Jika ada yang ingin ditanyakan, silakan balas pesan ini ya kak. Terima kasih 🙏',
+    },
   ]);
 
   // 8. Seed Customer Feedback (CSAT & Testimonial Showcase)

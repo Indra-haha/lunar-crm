@@ -21,6 +21,7 @@ import {
   Phone,
   Copy,
   ExternalLink,
+  MessageSquare,
 } from 'lucide-react';
 import Link from 'next/link';
 import Image from 'next/image';
@@ -32,6 +33,36 @@ interface SupportClientProps {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   qaOrders: any[];
 }
+
+const toWaNumber = (phone: string) => {
+  const digits = phone.replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('0')) return `62${digits.slice(1)}`;
+  if (digits.startsWith('62')) return digits;
+  return `62${digits}`;
+};
+
+const getTicketWaDisabledReason = (ticket: PopulatedTicketItem) => {
+  if (ticket.status !== 'IN_PROGRESS' && ticket.status !== 'RESOLVED') {
+    return 'Ubah status ke In Progress atau Resolved terlebih dahulu.';
+  }
+  if (!toWaNumber(ticket.customerPhone || '')) {
+    return 'Nomor WhatsApp pelanggan tidak tersedia.';
+  }
+  return '';
+};
+
+const buildTicketWaMessage = (ticket: PopulatedTicketItem) => {
+  const isResolved = ticket.status === 'RESOLVED';
+  const statusLabel = isResolved
+    ? 'RESOLVED (SELESAI DITANGANI)'
+    : 'IN PROGRESS (SEDANG DIPROSES)';
+  const statusNote = isResolved
+    ? 'Perbaikan/penggantian telah selesai kami lakukan dan tiket dinyatakan selesai.'
+    : 'Tim QC saat ini sedang melakukan investigasi dan penanganan tiket Anda.';
+
+  return `Halo kak ${ticket.customerName}, ini update terbaru dari tim Lunarchivve Merch & Studio untuk tiket keluhan ${ticket.ticketCode} (pesanan ${ticket.orderCode}). Status tiket Anda saat ini: ${statusLabel}. ${statusNote} PIC penanggung jawab: ${ticket.assignedPIC}. Jika ada yang ingin ditanyakan, silakan balas pesan ini ya kak. Terima kasih.`;
+};
 
 export default function SupportClient({ initialTickets, qaOrders }: SupportClientProps) {
   const [tickets, setTickets] = useState<PopulatedTicketItem[]>(initialTickets);
@@ -196,6 +227,21 @@ export default function SupportClient({ initialTickets, qaOrders }: SupportClien
         alert('Gagal update status tiket: ' + err);
       }
     });
+  };
+
+  // Kirim update status tiket ke WhatsApp pelanggan
+  const handleSendTicketWa = (ticket: PopulatedTicketItem) => {
+    const disabledReason = getTicketWaDisabledReason(ticket);
+    if (disabledReason) {
+      alert(disabledReason);
+      return;
+    }
+
+    const phone = toWaNumber(ticket.customerPhone || '');
+    const waUrl = `https://wa.me/${phone}?text=${encodeURIComponent(
+      buildTicketWaMessage(ticket)
+    )}`;
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
   };
 
   // Handle Create Ticket
@@ -661,13 +707,13 @@ export default function SupportClient({ initialTickets, qaOrders }: SupportClien
               </Link>
 
               <Link
-                href="/survei"
+                href="/form-survei"
                 target="_blank"
                 className="inline-flex items-center gap-1.5 px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded-lg text-xs font-bold transition-all border border-amber-200 shrink-0"
                 title="Buka form survei kepuasan pelanggan (CSAT) publik di tab baru"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
-                <span>Form CSAT (/survei)</span>
+                <span>Form CSAT (/form-survei)</span>
               </Link>
 
               <button
@@ -778,7 +824,7 @@ export default function SupportClient({ initialTickets, qaOrders }: SupportClien
                   <th className="py-3 px-3">PIC Studio</th>
                   <th className="py-3 px-3">Status</th>
                   <th className="py-3 px-3">Durasi CRT</th>
-                  <th className="py-3 px-4 text-right">Ubah Status</th>
+                  <th className="py-3 px-4 text-right">Ubah Status &amp; WA</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-border">
@@ -862,17 +908,32 @@ export default function SupportClient({ initialTickets, qaOrders }: SupportClien
                         {tk.durationCRT}
                       </td>
                       <td className="py-3 px-4 text-right">
-                        <select
-                          value={tk.status}
-                          onChange={(e) =>
-                            handleStatusChange(tk.id, e.target.value as TicketStatus)
-                          }
-                          className="bg-slate-surface text-slate-text-primary text-[11px] font-bold py-1 px-2 rounded-lg border border-slate-border cursor-pointer focus:outline-none"
-                        >
-                          <option value="OPEN">Open</option>
-                          <option value="IN_PROGRESS">In Progress</option>
-                          <option value="RESOLVED">Resolved ✅</option>
-                        </select>
+                        <div className="flex items-center justify-end gap-2">
+                          <select
+                            value={tk.status}
+                            onChange={(e) =>
+                              handleStatusChange(tk.id, e.target.value as TicketStatus)
+                            }
+                            className="bg-slate-surface text-slate-text-primary text-[11px] font-bold py-1 px-2 rounded-lg border border-slate-border cursor-pointer focus:outline-none"
+                          >
+                            <option value="OPEN">Open</option>
+                            <option value="IN_PROGRESS">In Progress</option>
+                            <option value="RESOLVED">Resolved ✅</option>
+                          </select>
+                          <button
+                            type="button"
+                            onClick={() => handleSendTicketWa(tk)}
+                            disabled={Boolean(getTicketWaDisabledReason(tk))}
+                            title={
+                              getTicketWaDisabledReason(tk) || buildTicketWaMessage(tk)
+                            }
+                            aria-label={`Kirim update WA untuk ${tk.ticketCode}`}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-channel-whatsapp-base hover:bg-emerald-600 text-white text-[11px] font-bold transition-all cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            <MessageSquare className="w-3.5 h-3.5" />
+                            <span>WA</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))

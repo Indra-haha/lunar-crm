@@ -146,7 +146,7 @@ export async function POST(request: Request) {
 
     try {
       revalidatePath('/dashboard');
-      revalidatePath('/survei');
+      revalidatePath('/form-survei');
     } catch {
       // fallback
     }

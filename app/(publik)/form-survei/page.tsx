@@ -4,7 +4,6 @@ import React, { useState, useTransition, Suspense } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import {
-  Sparkles,
   Star,
   CheckCircle2,
   AlertCircle,
@@ -303,7 +302,7 @@ function SurveyContent() {
               </div>
             )}
 
-            <form action="/survei" method="post" onSubmit={handleSubmit} className="space-y-8">
+            <form action="/form-survei" method="post" onSubmit={handleSubmit} className="space-y-8">
               {/* SECTION 1: Cek Pesanan */}
               <div>
                 <label className="block text-xs font-semibold text-slate-text-primary mb-1.5">

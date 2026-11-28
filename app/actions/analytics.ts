@@ -223,6 +223,7 @@ export async function togglePinFeedback(feedbackId: string) {
 
   try {
     revalidatePath('/dashboard');
+    revalidatePath('/survei');
   } catch {
     // fallback
   }

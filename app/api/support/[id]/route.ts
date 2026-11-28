@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { connectToDatabase, db } from '@/lib/db';
-import { supportTickets, orders, customers, TicketStatus } from '@/lib/schema';
+import { supportTickets, orders, customers, messageTemplates, TicketStatus } from '@/lib/schema';
 import { eq, or, ilike } from 'drizzle-orm';
 import { maskPhone } from '@/lib/formatters';
 
@@ -47,6 +47,12 @@ export async function GET(
       return NextResponse.json({ error: 'Tiket tidak ditemukan.' }, { status: 404 });
     }
 
+    const [template] = await db
+      .select()
+      .from(messageTemplates)
+      .where(eq(messageTemplates.triggerKey, 'TINDAK_LANJUT_KOMPLAIN'))
+      .limit(1);
+
     return NextResponse.json({
       id: row.ticket.id,
       ticketCode: row.ticket.ticketCode,
@@ -62,6 +68,13 @@ export async function GET(
       resolvedAt: row.ticket.resolvedAt ? row.ticket.resolvedAt.toISOString() : null,
       createdAt: row.ticket.createdAt.toISOString(),
       updatedAt: row.ticket.updatedAt.toISOString(),
+      waTemplate: {
+        triggerKey: template?.triggerKey || 'TINDAK_LANJUT_KOMPLAIN',
+        title: template?.title || 'Tindak Lanjut Komplain Pelanggan',
+        content:
+          template?.content ||
+          'Halo kak {nama}, ini update terbaru dari tim Lunarchivve untuk tiket keluhan {ticket_code} (pesanan {order_id}). Status tiket Anda saat ini: {status_label}. {catatan_status} PIC penanggung jawab: {pic}. Terima kasih 🙏',
+      },
     });
   } catch (err) {
     console.error('API GET /api/support/[id] error:', err);

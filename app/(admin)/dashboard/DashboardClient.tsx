@@ -227,13 +227,13 @@ export default function DashboardClient({ initialData, userRole }: DashboardClie
 
           <div className="flex items-center gap-2 flex-wrap">
             <Link
-              href="/survei"
+              href="/form-survei"
               target="_blank"
               className="inline-flex items-center gap-1.5 px-3 py-1 bg-surface-container hover:bg-surface-container-high text-primary rounded-full text-xs font-bold transition-all border border-primary/20 cursor-pointer"
               title="Buka form kuesioner survei kepuasan pelanggan di tab baru"
             >
               <ExternalLink className="w-3.5 h-3.5" />
-              <span>Form Survei Publik (/survei)</span>
+              <span>Form Survei Publik (/form-survei)</span>
             </Link>
             <div className="flex items-center gap-2 text-channel-whatsapp-text text-xs bg-channel-whatsapp-surface px-3 py-1 rounded-full border border-channel-whatsapp-base/20 font-semibold">
               <ShieldCheck className="w-4 h-4 text-channel-whatsapp-base" />

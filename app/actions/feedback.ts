@@ -176,7 +176,7 @@ export async function submitPublicFeedback(data: {
 
   try {
     revalidatePath('/dashboard');
-    revalidatePath('/survei');
+    revalidatePath('/form-survei');
   } catch {
     // fallback
   }

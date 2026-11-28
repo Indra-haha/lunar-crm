@@ -116,7 +116,7 @@ export async function proxy(request: NextRequest) {
 
   // Redirect aliases for public CSAT survey form
   if (pathname === '/review' || pathname === '/feedback' || pathname === '/ulasan') {
-    return NextResponse.redirect(createSafeRedirectUrl('/survei', request));
+    return NextResponse.redirect(createSafeRedirectUrl('/form-survei', request));
   }
 
   // If user is accessing /login
@@ -130,9 +130,10 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  // Protected routes: /dashboard, /customers, /pipeline, /support, /leads, /products
+  // Protected routes: /dashboard, /survei, /customers, /pipeline, /support, /leads, /products
   const isProtectedRoute =
     pathname.startsWith('/dashboard') ||
+    pathname.startsWith('/survei') ||
     pathname.startsWith('/customers') ||
     pathname.startsWith('/pipeline') ||
     pathname.startsWith('/support') ||

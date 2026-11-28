@@ -50,7 +50,32 @@ interface TrackedTicket {
   productName: string;
   customerName: string;
   maskedPhone: string;
+  waTemplate?: {
+    triggerKey: string;
+    title: string;
+    content: string;
+  };
 }
+
+const fillTemplate = (template: string, values: Record<string, string>) =>
+  Object.entries(values).reduce((result, [key, value]) => result.split(key).join(value), template);
+
+const buildFollowUpMessage = (ticket: TrackedTicket) => {
+  const isResolved = ticket.status === 'RESOLVED';
+  return fillTemplate(ticket.waTemplate?.content || '', {
+    '{nama}': ticket.customerName,
+    '{ticket_code}': ticket.ticketCode,
+    '{order_id}': ticket.orderCode,
+    '{status_label}': isResolved ? 'SELESAI DITANGANI' : 'SEDANG DIPROSES',
+    '{catatan_status}': isResolved
+      ? 'Perbaikan/penggantian telah selesai kami lakukan dan tiket dinyatakan selesai.'
+      : 'Tim QC saat ini sedang melakukan investigasi dan penanganan tiket Anda.',
+    '{tindak_lanjut}': isResolved
+      ? 'Tiket Anda telah selesai ditangani oleh tim kami.'
+      : 'Tiket Anda saat ini sedang kami tindak lanjuti.',
+    '{pic}': ticket.assignedPIC,
+  });
+};
 
 function ComplaintPublicPortal() {
   // Navigation Tab: 'submit' | 'track'
@@ -84,6 +109,7 @@ function ComplaintPublicPortal() {
   const [isTracking, startTrack] = useTransition();
   const [trackedTicket, setTrackedTicket] = useState<TrackedTicket | null>(null);
   const [trackMessage, setTrackMessage] = useState<{ type: 'error' | 'success'; text: string } | null>(null);
+  const [copiedWaTemplate, setCopiedWaTemplate] = useState(false);
 
   // Order Lookup Handler
   const handleLookupOrder = () => {
@@ -176,6 +202,7 @@ function ComplaintPublicPortal() {
     }
 
     setTrackMessage(null);
+    setCopiedWaTemplate(false);
     startTrack(async () => {
       try {
         const response = await fetch(`/api/support/${encodeURIComponent(trackQuery.trim())}`);
@@ -215,6 +242,9 @@ function ComplaintPublicPortal() {
     setCustomerName('');
     setPhone('');
   };
+
+  const waMessage =
+    trackedTicket && trackedTicket.status !== 'OPEN' ? buildFollowUpMessage(trackedTicket) : '';
 
   return (
     <div className="min-h-screen bg-background text-slate-text-primary flex flex-col justify-between">
@@ -611,7 +641,49 @@ function ComplaintPublicPortal() {
                   </div>
                 </div>
 
-                {/* WhatsApp CS Link */}
+                {trackedTicket && waMessage && (
+                  <div className="mt-6 pt-5 border-t border-slate-border space-y-3">
+                    <div className="p-4 rounded-xl bg-channel-whatsapp-surface border border-status-success-border">
+                      <div className="flex items-center gap-2 mb-2">
+                        <MessageSquare className="w-4 h-4 text-channel-whatsapp-base" />
+                        <span className="text-xs font-bold text-slate-text-primary">
+                          Template WA: {trackedTicket.waTemplate?.title || 'Tindak Lanjut Komplain Pelanggan'}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-text-secondary whitespace-pre-line leading-relaxed">
+                        {waMessage}
+                      </p>
+                    </div>
+                    <div className="flex flex-col sm:flex-row justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(waMessage);
+                          setCopiedWaTemplate(true);
+                          setTimeout(() => setCopiedWaTemplate(false), 2000);
+                        }}
+                        className="py-2.5 px-4 bg-slate-surface hover:bg-surface-container-low border border-slate-border text-slate-text-primary font-bold text-xs rounded-xl transition-all cursor-pointer flex items-center justify-center gap-1.5"
+                      >
+                        {copiedWaTemplate ? (
+                          <Check className="w-3.5 h-3.5 text-status-success-base" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5 text-slate-text-muted" />
+                        )}
+                        <span>{copiedWaTemplate ? 'Pesan Tersalin' : 'Salin Pesan'}</span>
+                      </button>
+                      <a
+                        href={`https://wa.me/6281298448821?text=${encodeURIComponent(waMessage)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="py-2.5 px-4 bg-channel-whatsapp-base hover:bg-emerald-600 text-white font-bold text-xs rounded-xl shadow-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
+                      >
+                        <MessageSquare className="w-4 h-4" />
+                        <span>Kirim Template via WhatsApp</span>
+                      </a>
+                    </div>
+                  </div>
+                )}
+
                 <div className="mt-6 pt-5 border-t border-slate-border flex justify-end">
                   <a
                     href={`https://wa.me/6281298448821?text=${encodeURIComponent(
@@ -619,7 +691,7 @@ function ComplaintPublicPortal() {
                     )}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="py-2.5 px-4 bg-channel-whatsapp-base hover:bg-emerald-600 text-white font-bold text-xs rounded-xl shadow-xs flex items-center gap-2 transition-all cursor-pointer"
+                    className="py-2.5 px-4 bg-slate-surface hover:bg-surface-container-low border border-slate-border text-slate-text-primary font-bold text-xs rounded-xl transition-all cursor-pointer flex items-center gap-2"
                   >
                     <MessageSquare className="w-4 h-4" />
                     <span>Hubungi CS Terkait Tiket Ini</span>
