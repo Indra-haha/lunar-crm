@@ -84,31 +84,62 @@ export default function LeadsClient({
 
   const [isPending, startTransition] = useTransition();
 
+  // Re-fetch leads from the database so FRT/SLA metrics always match persisted state
+  const refreshLeads = async () => {
+    try {
+      const res = await fetch('/api/leads', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (Array.isArray(data.leads)) {
+        setLeads(data.leads as PopulatedLeadItem[]);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
   // Handle Record First Response
   const handleRecordResponse = async (leadId: string) => {
+    const previousLead = leads.find((l) => l.id === leadId);
+
     setLeads((prev) =>
-      prev.map((l) =>
-        l.id === leadId
-          ? {
-              ...l,
-              status: 'CONTACTED',
-              firstResponseAt: new Date().toISOString(),
-              frtLabel: 'Baru saja direspon',
-              frtBadgeType: 'fast',
-            }
-          : l
-      )
+      prev.map((l) => {
+        if (l.id !== leadId) return l;
+        const respondedAt = new Date();
+        const frtMinutes = Math.max(
+          1,
+          Math.round((respondedAt.getTime() - new Date(l.inboundAt).getTime()) / (60 * 1000))
+        );
+        return {
+          ...l,
+          status: 'CONTACTED',
+          firstResponseAt: respondedAt.toISOString(),
+          frtMinutes,
+          frtLabel: `${frtMinutes}m (Respon)`,
+          frtBadgeType: frtMinutes <= 15 ? 'fast' : frtMinutes <= 30 ? 'warning' : 'critical',
+        };
+      })
     );
 
     startTransition(async () => {
       try {
-        await fetch('/api/leads', {
+        const res = await fetch('/api/leads', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'record_frt', leadId }),
         });
+        const result = await res.json();
+        if (!res.ok || !result.success) {
+          throw new Error(result.error || 'Gagal menyimpan status lead.');
+        }
+
+        // Sync the whole list (FRT, SLA, status) with the persisted record
+        await refreshLeads();
       } catch (err) {
         console.error(err);
+        if (previousLead) {
+          setLeads((prev) => prev.map((l) => (l.id === leadId ? previousLead : l)));
+        }
       }
     });
   };
@@ -167,6 +198,8 @@ export default function LeadsClient({
               : l
           )
         );
+        // Convert also records the first response in DB — sync FRT/SLA from server
+        await refreshLeads();
         setIsConvertModalOpen(false);
         setConvertingLead(null);
         alert(`Sukses mengonversi prospek ${convertingLead.prospectName} menjadi pesanan PO baru!`);
@@ -233,6 +266,21 @@ export default function LeadsClient({
     if (templateCategory === 'all') return true;
     return t.category === templateCategory;
   });
+
+  // Live metrics derived from actual lead data
+  const respondedLeads = leads.filter((l) => l.firstResponseAt);
+  const avgFrt = respondedLeads.length
+    ? respondedLeads.reduce((sum, l) => sum + l.frtMinutes, 0) / respondedLeads.length
+    : 0;
+  const avgFrtLabel = respondedLeads.length ? avgFrt.toFixed(1) : '-';
+  const frtOnTrack = respondedLeads.length > 0 && avgFrt <= 15;
+  const frtSlaDelta = respondedLeads.length
+    ? Math.round(((15 - avgFrt) / 15) * 100)
+    : 0;
+  const convertedCount = leads.filter((l) => l.status === 'CONVERTED').length;
+  const conversionRate = leads.length
+    ? Math.round((convertedCount / leads.length) * 1000) / 10
+    : 0;
 
   return (
     <div className="flex flex-col w-full">
@@ -312,12 +360,24 @@ export default function LeadsClient({
             </span>
             <div className="flex items-baseline gap-1 mt-2">
               <span className="text-2xl font-bold text-channel-whatsapp-text">
-                8.5
+                {avgFrtLabel}
               </span>
               <span className="text-xs text-slate-text-muted">Menit (Target &lt;15m)</span>
             </div>
-            <span className="text-[10px] text-status-success-text font-semibold mt-1">
-              On Track (-43% vs SLA)
+            <span
+              className={`text-[10px] font-semibold mt-1 ${
+                respondedLeads.length === 0
+                  ? 'text-slate-text-muted'
+                  : frtOnTrack
+                  ? 'text-status-success-text'
+                  : 'text-status-danger-text'
+              }`}
+            >
+              {respondedLeads.length === 0
+                ? 'Belum ada respon tercatat'
+                : frtOnTrack
+                ? `On Track (${frtSlaDelta >= 0 ? '-' : '+'}${Math.abs(frtSlaDelta)}% vs SLA)`
+                : `Melebihi SLA (+${Math.abs(frtSlaDelta)}% vs SLA)`}
             </span>
           </div>
 
@@ -327,12 +387,12 @@ export default function LeadsClient({
             </span>
             <div className="flex items-baseline gap-1 mt-2">
               <span className="text-2xl font-bold text-primary">
-                42.8%
+                {conversionRate}%
               </span>
               <span className="text-xs text-slate-text-muted">Menjadi Pesanan PO</span>
             </div>
             <span className="text-[10px] text-primary font-semibold mt-1">
-              TOWS O2 High-Conv
+              {convertedCount} dari {leads.length} lead terkonversi
             </span>
           </div>
 
@@ -555,17 +615,19 @@ export default function LeadsClient({
                                   Catat Balas
                                 </button>
                               )}
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setConvertingLead(l);
-                                  setIsConvertModalOpen(true);
-                                }}
-                                className="px-2.5 py-1 rounded bg-primary-container hover:bg-secondary text-white text-[10px] font-bold shadow-xs cursor-pointer"
-                              >
-                                Convert to PO
-                              </button>
+                              {l.status !== 'CONVERTED' && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setConvertingLead(l);
+                                    setIsConvertModalOpen(true);
+                                  }}
+                                  className="px-2.5 py-1 rounded bg-primary-container hover:bg-secondary text-white text-[10px] font-bold shadow-xs cursor-pointer"
+                                >
+                                  Convert to PO
+                                </button>
+                              )}
                             </div>
                           </td>
                         </tr>

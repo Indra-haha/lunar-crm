@@ -197,7 +197,7 @@ function ComplaintPublicPortal() {
   // Track Ticket Handler
   const handleTrackTicket = () => {
     if (!trackQuery.trim()) {
-      setTrackMessage({ type: 'error', text: 'Masukkan kode tiket Anda (contoh: #LUN-TK-001).' });
+      setTrackMessage({ type: 'error', text: 'Masukkan kode tiket atau kode pesanan Anda (contoh: #LUN-TK-001 / #LUN-ORD-127).' });
       return;
     }
 
@@ -441,14 +441,14 @@ function ComplaintPublicPortal() {
                 Lacak Status Penanganan Tiket Anda
               </h1>
               <p className="text-xs sm:text-sm text-slate-text-secondary mt-1.5 leading-relaxed max-w-2xl">
-                Masukkan Kode Tiket yang Anda peroleh saat mengajukan laporan keluhan untuk melihat perkembangan terkini dari tim kami secara transparan.
+                Masukkan Kode Tiket yang Anda peroleh saat mengajukan laporan keluhan, atau kode pesanan Anda, untuk melihat perkembangan terkini dari tim kami secara transparan.
               </p>
             </div>
 
             {/* Tracking Search Input */}
             <div className="max-w-xl mx-auto mb-8">
               <label className="block text-xs font-semibold text-slate-text-primary mb-1.5">
-                Kode Tiket Keluhan
+                Kode Tiket / Kode Pesanan
               </label>
               <div className="flex gap-2">
                 <div className="relative flex-1">
@@ -463,7 +463,7 @@ function ComplaintPublicPortal() {
                         handleTrackTicket();
                       }
                     }}
-                    placeholder="Contoh: #LUN-TK-001"
+                    placeholder="Contoh: #LUN-TK-001 atau #LUN-ORD-127"
                     className="w-full pl-10 pr-4 py-2.5 bg-slate-surface border border-slate-border rounded-lg text-xs text-slate-text-primary placeholder:text-slate-text-muted focus:outline-none focus:border-primary-container focus:bg-slate-card transition-all font-mono"
                   />
                 </div>

@@ -114,6 +114,12 @@ export async function POST(request: Request) {
       if (!lead) {
         return NextResponse.json({ error: 'Lead tidak ditemukan.' }, { status: 404 });
       }
+      if (lead.status === 'CONVERTED') {
+        return NextResponse.json(
+          { error: 'Lead ini sudah dikonversi menjadi PO.' },
+          { status: 409 }
+        );
+      }
 
       const [existingCust] = await db
         .select()
@@ -217,10 +223,23 @@ export async function POST(request: Request) {
     // 3. Action: Record FRT
     if (data.action === 'record_frt') {
       const { leadId } = data;
+      const [existingLead] = await db
+        .select({ status: leads.status, firstResponseAt: leads.firstResponseAt })
+        .from(leads)
+        .where(eq(leads.id, leadId))
+        .limit(1);
+
+      if (!existingLead) {
+        return NextResponse.json({ error: 'Lead tidak ditemukan.' }, { status: 404 });
+      }
+
       const [updated] = await db
         .update(leads)
         .set({
-          firstResponseAt: new Date(),
+          // Keep the original first response time; never reset it on repeated clicks
+          firstResponseAt: existingLead.firstResponseAt || new Date(),
+          // Auto-mark as CONTACTED, never downgrade a converted lead
+          status: existingLead.status === 'CONVERTED' ? 'CONVERTED' : 'CONTACTED',
           updatedAt: new Date(),
         })
         .where(eq(leads.id, leadId))
@@ -233,7 +252,11 @@ export async function POST(request: Request) {
         // fallback
       }
 
-      return NextResponse.json({ success: true, firstResponseAt: updated?.firstResponseAt });
+      return NextResponse.json({
+        success: true,
+        firstResponseAt: updated?.firstResponseAt,
+        status: updated?.status,
+      });
     }
 
     return NextResponse.json({ error: 'Aksi tidak dikenali.' }, { status: 400 });

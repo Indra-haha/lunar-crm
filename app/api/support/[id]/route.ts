@@ -1,9 +1,15 @@
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { connectToDatabase, db } from '@/lib/db';
-import { supportTickets, orders, customers, messageTemplates, TicketStatus } from '@/lib/schema';
-import { eq, or, ilike } from 'drizzle-orm';
+import { supportTickets, orders, customers, messageTemplates, TicketCategory, TicketStatus } from '@/lib/schema';
+import { eq, or, ilike, desc } from 'drizzle-orm';
 import { maskPhone } from '@/lib/formatters';
+
+const categoryMap: Record<TicketCategory, string> = {
+  CATEGORY_A: 'Kategori A: Cacat Fisik / Salah Cetak',
+  CATEGORY_B: 'Kategori B: Keterlambatan Ekspedisi',
+  CATEGORY_C: 'Kategori C: Pertanyaan Teknis / Status',
+};
 
 export const dynamic = 'force-dynamic';
 
@@ -16,10 +22,24 @@ export async function GET(
     const { id } = await params;
     const cleanQuery = decodeURIComponent(id).trim();
 
+    if (!cleanQuery) {
+      return NextResponse.json({ error: 'Masukkan kode tiket atau kode pesanan.' }, { status: 400 });
+    }
+
     const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cleanQuery);
+    const searchTerm = `%${cleanQuery}%`;
+
+    // Accept a ticket code (#LUN-TK-xxx), an order code (#LUN-ORD-xxx), or a ticket UUID
     const whereClause = isUuid
-      ? or(ilike(supportTickets.ticketCode, `%${cleanQuery}%`), eq(supportTickets.id, cleanQuery))
-      : ilike(supportTickets.ticketCode, `%${cleanQuery}%`);
+      ? or(
+          ilike(supportTickets.ticketCode, searchTerm),
+          ilike(orders.orderCode, searchTerm),
+          eq(supportTickets.id, cleanQuery)
+        )
+      : or(
+          ilike(supportTickets.ticketCode, searchTerm),
+          ilike(orders.orderCode, searchTerm)
+        );
 
     const [row] = await db
       .select({
@@ -41,11 +61,32 @@ export async function GET(
       .leftJoin(orders, eq(supportTickets.orderId, orders.id))
       .leftJoin(customers, eq(orders.customerId, customers.id))
       .where(whereClause)
+      .orderBy(desc(supportTickets.createdAt))
       .limit(1);
 
     if (!row) {
-      return NextResponse.json({ error: 'Tiket tidak ditemukan.' }, { status: 404 });
+      const [matchedOrder] = await db
+        .select({ orderCode: orders.orderCode })
+        .from(orders)
+        .where(ilike(orders.orderCode, searchTerm))
+        .limit(1);
+
+      if (matchedOrder) {
+        return NextResponse.json(
+          {
+            error: `Pesanan ${matchedOrder.orderCode} ditemukan, tetapi belum ada tiket keluhan untuk pesanan ini. Silakan ajukan keluhan baru terlebih dahulu.`,
+          },
+          { status: 404 }
+        );
+      }
+
+      return NextResponse.json(
+        { error: 'Tiket tidak ditemukan. Periksa kembali kode tiket (#LUN-TK-...) atau kode pesanan (#LUN-ORD-...).' },
+        { status: 404 }
+      );
     }
+
+    const maskedPhone = maskPhone(row.customer?.phone || '');
 
     const [template] = await db
       .select()
@@ -60,8 +101,10 @@ export async function GET(
       productName: row.order?.productName || '-',
       variantName: row.order?.variantName || '-',
       customerName: row.customer?.fullName || 'Pelanggan',
-      customerPhone: maskPhone(row.customer?.phone || ''),
+      customerPhone: maskedPhone,
+      maskedPhone,
       category: row.ticket.category,
+      categoryLabel: categoryMap[row.ticket.category as TicketCategory] || row.ticket.category,
       issueDetail: row.ticket.issueDetail,
       status: row.ticket.status,
       assignedPIC: row.ticket.assignedPIC,
